@@ -125,21 +125,31 @@ $('f').onsubmit = e => { e.preventDefault(); unlock(); $('q').blur(); const t = 
 function draw(ms){
   const t = ms / 1000;
   g.fillStyle = '#031018'; g.fillRect(0,0,360,360);
+  const speaking = state === 'spricht';
+  const scale = 1.008 + (speaking ? Math.sin(t*9)*.004 : 0);
+  const bob = Math.sin(t*(speaking ? 8 : 1.2)) * (speaking ? 1 : .45);
+  g.save();
+  g.translate(180 + Math.sin(t*.7), 180 + bob);
+  g.scale(scale,scale);
+  g.translate(-180,-180);
   if (avatar.complete && avatar.naturalWidth) {
     const size = Math.min(avatar.naturalWidth, avatar.naturalHeight);
     const cropY = (avatar.naturalHeight - size) * .12;
     g.drawImage(avatar, 0, cropY, avatar.naturalWidth, size, 0, 0, 360, 360);
     g.fillStyle = 'rgba(0, 24, 58, .16)'; g.fillRect(0,0,360,360);
   }
+  g.restore();
   const ring = state === 'hoert' ? '#ffd36b' : '#5fffd8';
   // Hologramm-Effekte
   g.fillStyle = 'rgba(0,12,10,.14)';
   for (let y = (t*22) % 4; y < 360; y += 4) g.fillRect(0,y,360,1.4);
   const beam = (t*60) % 460 - 50;
   g.fillStyle = 'rgba(160,255,230,.05)'; g.fillRect(0,beam,360,26);
-  g.strokeStyle = ring; g.lineWidth = 3;
+  g.strokeStyle = ring; g.lineWidth = 3; g.shadowColor = ring;
+  g.shadowBlur = speaking ? 7 + (Math.sin(t*9)+1)*4 : 3;
   const spin = state === 'denkt' ? t*5 : t*.4;
   for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(180,180,171, spin + k*2.094, spin + k*2.094 + 1.1); g.stroke(); }
+  g.shadowBlur = 0;
   requestAnimationFrame(draw);
 }
 setState('bereit');
