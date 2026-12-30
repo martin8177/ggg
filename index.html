@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Nova</title>
+<title>Nova v3</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nova">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -23,11 +23,11 @@
 <body>
 <canvas id="c" width="360" height="360" tabindex="0" aria-label="Zum Sprechen antippen"></canvas>
 <div id="status"></div>
+<button id="test" type="button">Stimme testen</button>
 <div id="log"></div>
 <form id="f"><input id="q" placeholder="Tippen oder diktieren …" autocomplete="off"><button>Senden</button></form>
 <div class="row"><input id="key" type="password" placeholder="Claude API-Schlüssel (leer = Demo-Modus)" autocomplete="off"></div>
-<button id="test" type="button">Stimme testen</button>
-<small>Auf Nova tippen und sprechen. Klappt das nicht, ins Textfeld tippen und das Mikrofon der Tastatur nutzen. Der API-Schlüssel wird nur auf diesem Gerät gespeichert.</small>
+<small>Version 3. Auf Nova tippen und sprechen. Klappt das nicht, ins Textfeld tippen und das Mikrofon der Tastatur nutzen. Der API-Schlüssel wird nur auf diesem Gerät gespeichert.</small>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -39,16 +39,25 @@ let state = 'bereit', rec = null;
 function setState(s){ state = s; $('status').textContent = {bereit:'Bereit',hoert:'Hört zu …',denkt:'Denkt nach …',spricht:'Spricht …'}[s]; }
 function say(who, text){ const p = document.createElement('p'); p.textContent = who + ': ' + text; $('log').prepend(p); }
 
-function speak(text){
-  if (speechSynthesis.speaking) speechSynthesis.cancel();
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+function audioMode(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} }
+let current = null;   // Referenz behalten, sonst verwirft Safari die Ausgabe manchmal
+function speak(text, test){
+  if (!window.speechSynthesis) { say('Fehler', 'Dieser Browser hat keine Sprachausgabe.'); setState('bereit'); return; }
+  audioMode('playback');
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
   speechSynthesis.resume();
-  const u = new SpeechSynthesisUtterance(text);
+  const u = current = new SpeechSynthesisUtterance(text);
+  u.lang = 'de-DE';
   const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('de'));
-  u.voice = voices.find(v => /katja|seraphina|amala|anna|hedda|female/i.test(v.name)) || voices[0] || null;
-  u.lang = 'de-DE'; u.pitch = 1.1;
-  u.onend = u.onerror = () => { if (state === 'spricht') setState('bereit'); };
+  if (!IOS && voices.length) u.voice = voices[0];   // iPhone wählt selbst
+  let started = false;
+  u.onstart = () => { started = true; if (test) say('Info', 'Ausgabe läuft. Deutsche Stimmen: ' + voices.length); };
+  u.onend = () => { if (state === 'spricht') setState('bereit'); };
+  u.onerror = e => { if (e.error !== 'interrupted' && e.error !== 'canceled') say('Fehler', 'Stimme: ' + e.error); setState('bereit'); };
   setState('spricht');
   speechSynthesis.speak(u);
+  if (test) setTimeout(() => { if (!started && current === u) { say('Fehler', 'Stimme startet nicht. Deutsche Stimmen: ' + voices.length); setState('bereit'); } }, 2500);
 }
 
 async function ask(text){
@@ -93,17 +102,18 @@ function listen(){
   if (state === 'hoert') { rec.stop(); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { say('Fehler', 'Dieser Browser kann keine Spracherkennung. Nutze das Mikrofon der Tastatur im Textfeld.'); return; }
+  audioMode('auto');
   rec = new SR(); rec.lang = 'de-DE';
   let heard = '';
   rec.onresult = e => heard = e.results[0][0].transcript;
-  rec.onerror = e => say('Fehler', 'Mikrofon: ' + e.error + '. Nutze das Mikrofon der Tastatur im Textfeld.');
+  rec.onerror = e => say('Fehler', 'Mikrofon: ' + e.error + '. ' + (e.error === 'service-not-allowed' ? 'Aktiviere in den iPhone-Einstellungen Siri und die Diktierfunktion. ' : '') + 'Sonst nutze das Mikrofon der Tastatur.');
   rec.onend = () => { setState('bereit'); ask(heard); };
   setState('hoert');
   try { rec.start(); } catch (e) { setState('bereit'); say('Fehler', 'Mikrofon: ' + e.message); }
 }
 
 cv.onclick = listen;
-$('test').onclick = () => { unlocked = true; speak('Hallo, hier ist Nova. Meine Stimme funktioniert.'); };
+$('test').onclick = () => { unlocked = true; speak('Hallo, hier ist Nova. Meine Stimme funktioniert.', true); };
 document.addEventListener('keydown', e => { if (e.code === 'Space' && !['INPUT','BUTTON'].includes(e.target.tagName) && !e.repeat) { e.preventDefault(); listen(); } });
 try { $('key').value = localStorage.getItem('novaKey') || ''; } catch {}
 $('key').onchange = () => { try { localStorage.setItem('novaKey', $('key').value.trim()); } catch {} };
