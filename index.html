@@ -21,7 +21,7 @@
 </style>
 </head>
 <body>
-<canvas id="c" width="360" height="360" tabindex="0" aria-label="Zum Sprechen antippen"></canvas>
+<canvas id="c" width="360" height="360" tabindex="0" aria-label="Nova, zum Sprechen antippen"></canvas>
 <div id="status"></div>
 <button id="test" type="button">Stimme testen</button>
 <div id="log"></div>
@@ -32,12 +32,15 @@
 <script>
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
+const avatar = new Image();
+avatar.src = '1798551385167_image.jpeg';
 const SYSTEM = 'Du bist eine Helm-KI namens Nova in einem Cosplay-Helm auf einer Convention. Antworte auf Deutsch in höchstens zwei kurzen Sätzen, gelassen und mit trockenem Humor. Deine Antwort wird vorgelesen, also ohne Listen, Emojis oder Formatierung. Du hast keine Sensoren und keinen Internetzugriff; erfinde keine Messwerte als echt.';
 const history = [];
 let state = 'bereit', rec = null;
 
 function setState(s){ state = s; $('status').textContent = {bereit:'Bereit',hoert:'Hört zu …',denkt:'Denkt nach …',spricht:'Spricht …'}[s]; }
 function say(who, text){ const p = document.createElement('p'); p.textContent = who + ': ' + text; $('log').prepend(p); }
+avatar.onerror = () => say('Fehler', 'Avatarbild konnte nicht geladen werden.');
 
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 function audioMode(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} }
@@ -119,82 +122,16 @@ try { $('key').value = localStorage.getItem('novaKey') || ''; } catch {}
 $('key').onchange = () => { try { localStorage.setItem('novaKey', $('key').value.trim()); } catch {} };
 $('f').onsubmit = e => { e.preventDefault(); unlock(); $('q').blur(); const t = $('q').value.trim(); if (state === 'denkt' || !t) return; $('q').value = ''; ask(t); };
 
-// Eigene Hologramm-Figur "Nova": hoher Pferdeschwanz, Stirnreif, Türkis
-function P(d){ return new Path2D(d); }
-function fillP(d, style){ g.fillStyle = style; g.fill(P(d)); }
-function lineP(d, style, w){ g.strokeStyle = style; g.lineWidth = w; g.lineCap = 'round'; g.stroke(P(d)); }
-function lin(x1,y1,x2,y2,...c){ const q = g.createLinearGradient(x1,y1,x2,y2); c.forEach((v,i) => q.addColorStop(i/(c.length-1), v)); return q; }
-function soft(x,y,rx,ry,rgba){ g.save(); g.translate(x,y); g.scale(rx,ry); const q = g.createRadialGradient(0,0,0,0,0,1); q.addColorStop(0,`rgba(${rgba})`); q.addColorStop(1,`rgba(${rgba.replace(/[^,]+$/,'0')})`); g.fillStyle = q; g.beginPath(); g.arc(0,0,1,0,7); g.fill(); g.restore(); }
-const FACE = 'M180 70 C222 70 244 100 243 145 C242 176 236 197 222 218 C209 238 195 251 180 252 C165 251 151 238 138 218 C124 197 118 176 117 145 C116 100 138 70 180 70 Z';
 function draw(ms){
   const t = ms / 1000;
-  g.fillStyle = lin(0,0,0,360,'#03181a','#010807'); g.fillRect(0,0,360,360);
-  soft(180,160,190,190,'40,190,165,.28');
-  const talk = state === 'spricht' ? Math.abs(Math.sin(t*11) * Math.sin(t*4.3)) : 0;
-  const ring = state === 'hoert' ? '#ffd36b' : '#5fffd8';
-  g.save();
-  g.translate(180 + Math.sin(t*.7)*2.5, 260 + Math.sin(t*1.4)*1.5); g.rotate(Math.sin(t*.45)*.018); g.translate(-180,-260);
-  g.globalAlpha = Math.random() < .015 ? .75 : 1;
-  const sway = Math.sin(t*1.1)*5;
-  // Pferdeschwanz hinten
-  const hair = lin(110,50,300,280,'#2f9d8c','#0d4f47','#06302c');
-  fillP(`M214 66 C280 34 ${318+sway} 108 ${296+sway} 190 C${284+sway} 232 ${296+sway} 262 ${310+sway} 282 C${262+sway} 276 ${252+sway} 228 262 184 C272 138 258 104 222 98 Z`, hair);
-  for (let i = 0; i < 9; i++) lineP(`M${222+i} ${72+i*2} C${270+i*4} ${62+i*5} ${300-i*4+sway} ${130+i*4} ${274+i*2+sway} ${205+i*7}`, 'rgba(150,255,230,.16)', 1);
-  // Haar hinter dem Kopf
-  fillP('M104 160 C92 80 132 46 182 46 C236 46 268 86 256 170 C250 196 240 200 236 190 L124 190 C118 200 108 190 104 160 Z', hair);
-  // Schultern, Anzug
-  fillP('M40 362 C50 318 98 303 140 292 C150 288 154 282 155 272 L205 272 C206 282 210 288 220 292 C262 303 310 318 320 362 Z', lin(0,270,0,362,'#146d60','#05231f'));
-  lineP('M140 292 C150 320 166 334 180 338 C194 334 210 320 220 292', 'rgba(130,255,225,.55)', 2);
-  lineP('M70 330 C95 318 118 314 134 310 M290 330 C265 318 242 314 226 310', 'rgba(130,255,225,.3)', 1.5);
-  // Hals
-  fillP('M155 215 C158 250 156 274 146 290 C160 308 172 314 180 314 C188 314 200 308 214 290 C204 274 202 250 205 215 Z', lin(150,0,210,0,'#2a9a86','#5ccfb6','#207a6b'));
-  soft(180,252,34,16,'2,30,27,.6');
-  // Ohren
-  fillP('M119 152 C106 146 108 186 123 191 Z', '#3bab95'); fillP('M241 152 C254 146 252 186 237 191 Z', '#2b907e');
-  // Gesicht mit Licht und Schatten
-  fillP(FACE, lin(118,90,245,230,'#a9f5df','#6fd9c0','#349e8a'));
-  g.save(); g.clip(P(FACE));
-  soft(112,185,36,80,'6,62,55,.55'); soft(248,180,42,90,'4,50,45,.7');
-  soft(165,112,42,28,'225,255,245,.55'); soft(146,188,22,15,'225,255,245,.35'); soft(214,190,20,13,'225,255,245,.2');
-  soft(153,157,25,14,'10,90,80,.45'); soft(207,157,25,14,'10,90,80,.45');
-  soft(180,241,18,10,'225,255,245,.35'); soft(180,255,60,18,'6,62,55,.5');
-  g.restore();
-  // Augen
-  const cyc = t % 4.3, open = cyc < .14 ? Math.abs(cyc - .07)/.07 : 1;
-  const look = Math.sin(t*.5)*2 + Math.sin(t*1.7)*.6;
-  for (const [x,s] of [[153,-1],[207,1]]) {
-    const h = Math.max(.6, 8*open);
-    const eye = `M${x-15} 163 C${x-8} ${163-h*1.25} ${x+8} ${163-h*1.25} ${x+15} 162 C${x+7} ${163+h*.8} ${x-7} ${163+h*.8} ${x-15} 163 Z`;
-    fillP(eye, '#eafff9');
-    g.save(); g.clip(P(eye));
-    const ir = g.createRadialGradient(x+look,162,1,x+look,162,7); ir.addColorStop(0,'#c8fff0'); ir.addColorStop(.6,'#1d9c86'); ir.addColorStop(1,'#043a33');
-    g.fillStyle = ir; g.beginPath(); g.arc(x+look,162,7,0,7); g.fill();
-    g.fillStyle = '#02201c'; g.beginPath(); g.arc(x+look,162,2.8,0,7); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(x+look-2.5,159.5,1.6,0,7); g.fill();
-    soft(x,155,20,6,'4,60,52,.6');
-    g.restore();
-    lineP(`M${x-15} 163 C${x-8} ${163-h*1.25} ${x+8} ${163-h*1.25} ${x+15} 162 l${s>0?3:0} -2`, '#06352e', 2.6);
-    lineP(`M${x-11} ${163-h*1.25-4} Q${x} ${163-h*1.25-8} ${x+11} ${163-h*1.25-4}`, 'rgba(8,80,70,.45)', 1.2);
-    fillP(`M${x-17*-s} 145 Q${x+s*2} 137 ${x+s*19} 146 Q${x+s*2} 141 ${x-17*-s} 149 Z`, '#12695b');
+  g.fillStyle = '#031018'; g.fillRect(0,0,360,360);
+  if (avatar.complete && avatar.naturalWidth) {
+    const size = Math.min(avatar.naturalWidth, avatar.naturalHeight);
+    const cropY = (avatar.naturalHeight - size) * .12;
+    g.drawImage(avatar, 0, cropY, avatar.naturalWidth, size, 0, 0, 360, 360);
+    g.fillStyle = 'rgba(0, 24, 58, .16)'; g.fillRect(0,0,360,360);
   }
-  // Nase
-  lineP('M186 160 C187 175 188 186 191 192', 'rgba(10,85,74,.35)', 2.5);
-  lineP('M180 164 L178 188', 'rgba(230,255,247,.4)', 3);
-  lineP('M171 197 Q175 201 180 199 Q185 201 189 197', 'rgba(8,70,61,.7)', 1.8);
-  // Mund
-  const o = talk*11;
-  if (o > .8) { fillP(`M164 217 Q180 213 196 217 Q180 ${219+o*1.7} 164 217 Z`, '#032a25'); fillP(`M170 217 Q180 215 190 217 L188 ${218+Math.min(o*.3,2.5)} L172 ${218+Math.min(o*.3,2.5)} Z`, '#d5f5ec'); }
-  fillP('M161 218 C168 214 172 209 177 211 Q180 213 183 211 C188 209 192 214 199 218 Q180 215 161 218 Z', '#1f8a76');
-  fillP(`M161 218 Q180 ${221+o*1.6} 199 218 C192 ${229+o} 187 ${231+o} 180 ${231+o} C173 ${231+o} 168 ${229+o} 161 218 Z`, lin(0,218,0,232+o,'#259681','#62d2b9'));
-  soft(180,226+o,9,2.5,'235,255,248,.6');
-  // Haare vorne: Seitenscheitel mit Strähnen
-  fillP('M116 164 C100 90 134 56 184 54 C232 54 262 90 246 164 C242 128 232 106 212 90 C206 82 204 78 202 76 C186 108 152 124 126 128 C120 138 118 150 116 164 Z', hair);
-  for (let i = 0; i < 12; i++) lineP(`M${203-i} ${72-i} C${184-i*5} ${100-i*3} ${150-i*3} ${118-i*3} ${124-i} ${130-i*2}`, 'rgba(165,255,232,.17)', 1);
-  for (let i = 0; i < 7; i++) lineP(`M${204+i} ${73-i} C${228+i*3} ${82+i} ${240+i*2} ${105+i*3} ${243+i} ${140+i*3}`, 'rgba(165,255,232,.15)', 1);
-  // Stirnreif
-  lineP('M118 118 C140 92 176 78 210 80 C228 82 240 92 247 108', '#d9fff6', 2.2);
-  g.fillStyle = ring; g.shadowColor = ring; g.shadowBlur = 10; g.beginPath(); g.arc(210,80,3,0,7); g.fill();
-  g.restore();
+  const ring = state === 'hoert' ? '#ffd36b' : '#5fffd8';
   // Hologramm-Effekte
   g.fillStyle = 'rgba(0,12,10,.14)';
   for (let y = (t*22) % 4; y < 360; y += 4) g.fillRect(0,y,360,1.4);
