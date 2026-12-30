@@ -52,6 +52,7 @@ function speak(text, test){
   speechSynthesis.resume();
   const u = current = new SpeechSynthesisUtterance(text);
   u.lang = 'de-DE';
+  u.pitch = 1.12;
   const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('de'));
   if (!IOS && voices.length) u.voice = voices[0];   // iPhone wählt selbst
   let started = false;
