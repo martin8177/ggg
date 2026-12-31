@@ -21,26 +21,23 @@
 </style>
 </head>
 <body>
-<canvas id="c" width="360" height="360" tabindex="0" aria-label="Nova, zum Sprechen antippen"></canvas>
+<canvas id="c" width="360" height="360" tabindex="0" aria-label="Blauer Sprachring, zum Sprechen antippen"></canvas>
 <div id="status"></div>
 <button id="test" type="button">Stimme testen</button>
 <div id="log"></div>
 <form id="f"><input id="q" placeholder="Tippen oder diktieren …" autocomplete="off"><button>Senden</button></form>
 <div class="row"><input id="key" type="password" placeholder="Claude API-Schlüssel (leer = Demo-Modus)" autocomplete="off"></div>
-<small>Version 3. Auf Nova tippen und sprechen. Klappt das nicht, ins Textfeld tippen und das Mikrofon der Tastatur nutzen. Der API-Schlüssel wird nur auf diesem Gerät gespeichert.</small>
+<small>Auf den blauen Ring tippen und sprechen. „Cortana“ wird als Anrede erkannt. Klappt das nicht, ins Textfeld tippen und das Mikrofon der Tastatur nutzen. Der API-Schlüssel wird nur auf diesem Gerät gespeichert.</small>
 
 <script>
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
-const avatar = new Image();
-avatar.src = '1798551385167_image.jpeg';
-const SYSTEM = 'Du bist eine Helm-KI namens Nova in einem Cosplay-Helm auf einer Convention. Antworte auf Deutsch in höchstens zwei kurzen Sätzen, gelassen und mit trockenem Humor. Deine Antwort wird vorgelesen, also ohne Listen, Emojis oder Formatierung. Du hast keine Sensoren und keinen Internetzugriff; erfinde keine Messwerte als echt.';
+const SYSTEM = 'Du bist Nova, eine eigenständige KI für einen Cosplay-Helm. Der Nutzer kann dich auch Cortana nennen; das ist nur eine Anrede. Behaupte nicht, die Figur aus Halo zu sein oder mit Halo oder Microsoft verbunden zu sein. Antworte auf Deutsch in höchstens zwei kurzen Sätzen, gelassen und mit trockenem Humor. Deine Antwort wird vorgelesen, also ohne Listen, Emojis oder Formatierung. Du hast keine Sensoren und keinen Internetzugriff; erfinde keine Messwerte als echt.';
 const history = [];
 let state = 'bereit', rec = null;
 
 function setState(s){ state = s; $('status').textContent = {bereit:'Bereit',hoert:'Hört zu …',denkt:'Denkt nach …',spricht:'Spricht …'}[s]; }
 function say(who, text){ const p = document.createElement('p'); p.textContent = who + ': ' + text; $('log').prepend(p); }
-avatar.onerror = () => say('Fehler', 'Avatarbild konnte nicht geladen werden.');
 
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 function audioMode(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} }
@@ -67,6 +64,11 @@ function speak(text, test){
 async function ask(text){
   if (!text || state === 'denkt') return;
   say('Du', text);
+  if (/^(?:(?:hey|hallo)[\s,]+)?(?:cortana|nova)[\s,!.?]*$/i.test(text)) {
+    say('Nova', 'Ja, ich höre.');
+    speak('Ja, ich höre.');
+    return;
+  }
   setState('denkt');
   const key = $('key').value.trim();
   const messages = [...history, {role:'user', content:text}];
@@ -125,32 +127,53 @@ $('f').onsubmit = e => { e.preventDefault(); unlock(); $('q').blur(); const t = 
 
 function draw(ms){
   const t = ms / 1000;
-  g.fillStyle = '#031018'; g.fillRect(0,0,360,360);
   const speaking = state === 'spricht';
-  const scale = 1.008 + (speaking ? Math.sin(t*9)*.004 : 0);
-  const bob = Math.sin(t*(speaking ? 8 : 1.2)) * (speaking ? 1 : .45);
+  const listening = state === 'hoert';
+  const thinking = state === 'denkt';
+  const background = g.createRadialGradient(180,180,15,180,180,185);
+  background.addColorStop(0,'#0b2340');
+  background.addColorStop(.68,'#061426');
+  background.addColorStop(1,'#020711');
+  g.fillStyle = background;
+  g.fillRect(0,0,360,360);
+
+  const breath = speaking ? (Math.sin(t*4)+1)/2 : (Math.sin(t*1.1)+1)/2;
+  const aura = g.createRadialGradient(180,180,10,180,180,165);
+  aura.addColorStop(0,`rgba(32,152,255,${.08+breath*.1})`);
+  aura.addColorStop(1,'rgba(15,90,190,0)');
+  g.fillStyle = aura;
+  g.fillRect(0,0,360,360);
+
   g.save();
-  g.translate(180 + Math.sin(t*.7), 180 + bob);
-  g.scale(scale,scale);
-  g.translate(-180,-180);
-  if (avatar.complete && avatar.naturalWidth) {
-    const size = Math.min(avatar.naturalWidth, avatar.naturalHeight);
-    const cropY = (avatar.naturalHeight - size) * .12;
-    g.drawImage(avatar, 0, cropY, avatar.naturalWidth, size, 0, 0, 360, 360);
-    g.fillStyle = 'rgba(0, 24, 58, .16)'; g.fillRect(0,0,360,360);
+  g.translate(180+Math.sin(t*.5),180+Math.sin(t*.8)*1.5);
+  const rings = [
+    {radius:58,count:36,dot:1.1},
+    {radius:92,count:56,dot:1.2},
+    {radius:126,count:76,dot:1.3},
+    {radius:160,count:96,dot:1.4}
+  ];
+  for (let r=0;r<rings.length;r++) {
+    const ring=rings[r];
+    const speed=thinking ? .7 : speaking ? .2 : listening ? .12 : .035;
+    g.shadowColor='#54caff';
+    g.shadowBlur=speaking ? 8 : 5;
+    for (let i=0;i<ring.count;i++) {
+      const phase=t*(speaking?5:listening?3:1.4)-i*.22+r*.8;
+      const pulse=(Math.sin(phase)+1)/2;
+      const angle=i/ring.count*Math.PI*2+t*speed*(r%2 ? -1 : 1);
+      const radius=ring.radius+(speaking?pulse*3:0);
+      const x=Math.cos(angle)*radius;
+      const y=Math.sin(angle)*radius;
+      g.globalAlpha=.24+pulse*.76;
+      g.beginPath();
+      g.arc(x,y,ring.dot+pulse*(speaking?1.5:1),0,Math.PI*2);
+      g.fillStyle=listening?'#a9edff':'#48baff';
+      g.fill();
+    }
   }
+  g.globalAlpha=1;
+  g.shadowBlur=0;
   g.restore();
-  const ring = state === 'hoert' ? '#ffd36b' : '#5fffd8';
-  // Hologramm-Effekte
-  g.fillStyle = 'rgba(0,12,10,.14)';
-  for (let y = (t*22) % 4; y < 360; y += 4) g.fillRect(0,y,360,1.4);
-  const beam = (t*60) % 460 - 50;
-  g.fillStyle = 'rgba(160,255,230,.05)'; g.fillRect(0,beam,360,26);
-  g.strokeStyle = ring; g.lineWidth = 3; g.shadowColor = ring;
-  g.shadowBlur = speaking ? 7 + (Math.sin(t*9)+1)*4 : 3;
-  const spin = state === 'denkt' ? t*5 : t*.4;
-  for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(180,180,171, spin + k*2.094, spin + k*2.094 + 1.1); g.stroke(); }
-  g.shadowBlur = 0;
   requestAnimationFrame(draw);
 }
 setState('bereit');
